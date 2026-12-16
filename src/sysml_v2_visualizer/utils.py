@@ -219,8 +219,9 @@ def find_system_kernel_paths() -> List[str]:
     # Also use the conda path we already discovered via find_conda_path()
     conda_path = find_conda_path()
     if conda_path:
-        # conda_path is like "/home/user/miniforge3/bin", we want "/home/user/miniforge3/share/jupyter"
         conda_base = Path(conda_path).parent
+        if conda_base.name.lower() == "library":
+            conda_base = conda_base.parent
         kernel_path = conda_base / "share" / "jupyter"
         if kernel_path.exists() and str(kernel_path) not in potential_paths:
             potential_paths.append(str(kernel_path))
@@ -248,20 +249,16 @@ def setup_jupyter_environment():
 
     # Get current JUPYTER_PATH
     current_path = os.environ.get('JUPYTER_PATH', '')
+    current_paths = current_path.split(os.pathsep) if current_path else []
 
     # Build new JUPYTER_PATH with system paths
     new_paths = []
     for path in system_paths:
-        if path not in current_path:
+        if path not in current_paths and path not in new_paths:
             new_paths.append(path)
 
     if new_paths:
-        if current_path:
-            new_jupyter_path = ':'.join(new_paths) + ':' + current_path
-        else:
-            new_jupyter_path = ':'.join(new_paths)
-
-        os.environ['JUPYTER_PATH'] = new_jupyter_path
+        os.environ['JUPYTER_PATH'] = os.pathsep.join(new_paths + current_paths)
 
 
 def check_sysml_kernel() -> bool:

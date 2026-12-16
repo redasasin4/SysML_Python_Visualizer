@@ -8,14 +8,34 @@ Provides command-line access to SysML v2 visualization using the Kernel API meth
 import argparse
 import sys
 from pathlib import Path
-from typing import Optional
+from typing import List, Optional, Union
 
 try:
-    from .kernel_api import SysMLKernelAPI
-    from .utils import validate_method_dependencies, suggest_installation_commands, print_dependency_status, find_sysml_files, combine_sysml_files
+    from .kernel_api import (
+        ADDITIONAL_STYLE_CHOICES,
+        PRIMARY_STYLE_CHOICES,
+        SysMLKernelAPI,
+    )
+    from .utils import (
+        combine_sysml_files,
+        find_sysml_files,
+        print_dependency_status,
+        suggest_installation_commands,
+        validate_method_dependencies,
+    )
 except ImportError:
-    from kernel_api import SysMLKernelAPI
-    from utils import validate_method_dependencies, suggest_installation_commands, print_dependency_status, find_sysml_files, combine_sysml_files
+    from kernel_api import (
+        ADDITIONAL_STYLE_CHOICES,
+        PRIMARY_STYLE_CHOICES,
+        SysMLKernelAPI,
+    )
+    from utils import (
+        combine_sysml_files,
+        find_sysml_files,
+        print_dependency_status,
+        suggest_installation_commands,
+        validate_method_dependencies,
+    )
 
 
 def visualize_file(
@@ -23,7 +43,8 @@ def visualize_file(
     view: Optional[str] = None,
     style: Optional[str] = None,
     element: Optional[str] = None,
-    verbose: bool = False
+    verbose: bool = False,
+    adstyle: Optional[Union[str, List[str]]] = None,
 ) -> bool:
     """
     Visualize SysML files using the SysML Kernel API with auto-discovery.
@@ -32,6 +53,7 @@ def visualize_file(
         output_file: Path to output SVG file
         view: Visualization view type
         style: Visualization style
+        adstyle: Additional kernel style
         element: Specific element to visualize
         verbose: Enable verbose output
 
@@ -39,7 +61,7 @@ def visualize_file(
         True if successful, False otherwise
     """
     try:
-        visualizer = SysMLKernelAPI()
+        visualizer = SysMLKernelAPI(verbose=verbose)
 
         # Auto-discover all .sysml files
         sysml_files = find_sysml_files()
@@ -64,6 +86,8 @@ def visualize_file(
             kwargs['view'] = view
         if style:
             kwargs['style'] = style
+        if adstyle:
+            kwargs['adstyle'] = adstyle
         if element:
             kwargs['element'] = element
 
@@ -75,7 +99,7 @@ def visualize_file(
             print(f"✅ Success! Generated {file_size} byte SVG: {result_path}")
             return True
         else:
-            print(f"❌ Failed to generate SVG file")
+            print("❌ Failed to generate SVG file")
             return False
 
     except Exception as e:
@@ -93,13 +117,10 @@ def main():
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog="""
 Examples:
-  # Auto-discovery mode (finds all .sysml files in repo)
-  sysml-visualize output.svg --element "VehicleExample::Vehicle"
-  sysml-visualize output.svg --element "PackageName::ElementName" --view Interconnection
-  sysml-visualize output.svg --element "MyPackage" --view Tree --style stdcolor
-
-Available views: Default, Tree, State, Interconnection, Action, Sequence, Case, MIXED
-Available styles: stdcolor, sysmlbw, monochrome, (and custom kernel styles)
+    # Auto-discovery mode (finds all .sysml files in repo)
+    sysml-visualize output.svg --element "VehicleExample::Vehicle"
+    sysml-visualize output.svg --element "PackageName::ElementName" --view Interconnection
+    sysml-visualize output.svg --element "MyPackage" --view Tree --style stdcolor --adstyle lr
         """
     )
 
@@ -143,7 +164,17 @@ Available styles: stdcolor, sysmlbw, monochrome, (and custom kernel styles)
 
     parser.add_argument(
         "--style",
-        help="Visualization style, e.g., 'stdcolor'"
+        help="Primary kernel style",
+        type=str.lower,
+        choices=PRIMARY_STYLE_CHOICES
+    )
+
+    parser.add_argument(
+        "--adstyle",
+        help="Additional kernel style (repeatable)",
+        type=str.lower,
+        choices=ADDITIONAL_STYLE_CHOICES,
+        action="append",
     )
 
     parser.add_argument(
@@ -155,60 +186,59 @@ Available styles: stdcolor, sysmlbw, monochrome, (and custom kernel styles)
 
     # Check dependencies if requested
     if args.check_deps:
-        available_methods = print_dependency_status()
+        print_dependency_status()
         sys.exit(0)
 
     # Run detailed diagnostics if requested
     if args.diagnose:
         from .utils import get_kernel_diagnostics
-        import json
 
         print("🔬 Detailed Diagnostics:")
         print("=" * 50)
 
         diagnostics = get_kernel_diagnostics()
 
-        print(f"System Information:")
+        print("System Information:")
         print(f"  OS: {sys.platform}")
         print(f"  Python: {sys.version}")
 
-        print(f"\nPath Information:")
+        print("\nPath Information:")
         print(f"  jupyter in PATH: {diagnostics['jupyter_in_path']}")
         print(f"  jupyter executable: {diagnostics['jupyter_executable']}")
         print(f"  conda path: {diagnostics['conda_path']}")
 
-        print(f"\nJupyter Environment:")
+        print("\nJupyter Environment:")
         print(f"  JUPYTER_PATH: {diagnostics['jupyter_path_env']}")
         if diagnostics['system_kernel_paths']:
-            print(f"  System kernel paths found:")
+            print("  System kernel paths found:")
             for path in diagnostics['system_kernel_paths']:
                 print(f"    {path}")
         else:
-            print(f"  No system kernel paths detected")
+            print("  No system kernel paths detected")
 
-        print(f"\nKernel Information:")
+        print("\nKernel Information:")
         print(f"  SysML kernel found: {diagnostics['sysml_kernel_found']}")
 
         if diagnostics['kernel_list_output']:
-            print(f"\nAvailable kernels:")
+            print("\nAvailable kernels:")
             for line in diagnostics['kernel_list_output'].split('\n'):
                 line = line.strip()
                 if line and not line.startswith('Available'):
                     print(f"  {line}")
 
         if diagnostics['error_messages']:
-            print(f"\nErrors encountered:")
+            print("\nErrors encountered:")
             for error in diagnostics['error_messages']:
                 print(f"  • {error}")
 
-        print(f"\nEnvironment Variables:")
+        print("\nEnvironment Variables:")
         import os
         relevant_vars = ['PATH', 'CONDA_DEFAULT_ENV', 'CONDA_PREFIX', 'JUPYTER_PATH']
         for var in relevant_vars:
             value = os.environ.get(var, 'Not set')
             if var == 'PATH':
                 # Split PATH for readability
-                paths = value.split(':') if value != 'Not set' else []
+                paths = value.split(os.pathsep) if value != 'Not set' else []
                 print(f"  {var}:")
                 for p in paths[:10]:  # Show first 10 paths
                     print(f"    {p}")
@@ -239,7 +269,8 @@ Available styles: stdcolor, sysmlbw, monochrome, (and custom kernel styles)
         args.view,
         args.style,
         args.element,
-        args.verbose
+        args.verbose,
+        adstyle=args.adstyle,
     )
 
     sys.exit(0 if success else 1)
