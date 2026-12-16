@@ -208,7 +208,7 @@ Available styles: stdcolor, sysmlbw, monochrome, (and custom kernel styles)
             value = os.environ.get(var, 'Not set')
             if var == 'PATH':
                 # Split PATH for readability
-                paths = value.split(':') if value != 'Not set' else []
+                paths = value.split(os.pathsep) if value != 'Not set' else []
                 print(f"  {var}:")
                 for p in paths[:10]:  # Show first 10 paths
                     print(f"    {p}")

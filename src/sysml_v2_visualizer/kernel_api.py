@@ -298,7 +298,7 @@ class SysMLKernelAPI:
 
             # Save to output file
             output_path = output_file or "kernel_output.svg"
-            Path(output_path).write_text(svg_content)
+            Path(output_path).write_text(svg_content, encoding="utf-8")
 
             return output_path
 
@@ -423,7 +423,7 @@ Available Styles:
                     print(f"SVG length: {len(svg_content)} characters")
 
                     # Save SVG to file
-                    with open(output_file, 'w') as f:
+                    with open(output_file, 'w', encoding='utf-8') as f:
                         f.write(svg_content)
                     print(f"💾 Saved visualization to: {output_file}")
 
@@ -444,7 +444,7 @@ Available Styles:
                     print(f"SVG length: {len(svg_content)} characters")
 
                     # Save SVG to file
-                    with open(output_file, 'w') as f:
+                    with open(output_file, 'w', encoding='utf-8') as f:
                         f.write(svg_content)
                     print(f"💾 Saved visualization to: {output_file}")
 
@@ -456,7 +456,7 @@ Available Styles:
                     if '<svg' in plain_text.lower():
                         print("📊 SVG content found in text/plain!")
                         svg_content = plain_text
-                        with open(output_file, 'w') as f:
+                        with open(output_file, 'w', encoding='utf-8') as f:
                             f.write(svg_content)
                         print(f"💾 Saved SVG from text to: {output_file}")
 

@@ -112,10 +112,18 @@ sysml-visualize --diagnose
 ```
 
 **Supported installation paths:**
+
+Linux:
+
 - `/miniforge3`, `/miniconda3`, `/anaconda3`
 - `~/miniconda`, `~/anaconda`, `~/miniforge`
 - `/opt/conda`, `/usr/local/conda`
 - User-level: `~/.local/share/jupyter`
+
+Windows:
+
+- the Conda installation when `conda` is found in its `Scripts`,
+  `condabin`, or `Library\bin` directory on `PATH`
 
 ## 🚀 Usage
 
