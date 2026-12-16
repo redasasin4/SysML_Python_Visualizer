@@ -26,9 +26,10 @@ Author: Generated for SysML v2 visualization CI/CD pipeline
 License: MIT
 """
 
-from jupyter_client import KernelManager
 import sys
-from pathlib import Path
+from tempfile import TemporaryFile
+
+from jupyter_client import KernelManager
 
 class SysMLKernelAPI:
     """
@@ -49,10 +50,12 @@ class SysMLKernelAPI:
         >>> api.stop_kernel()
     """
 
-    def __init__(self):
+    def __init__(self, verbose=False):
         """Initialize the SysML Kernel API."""
         self.km = None
         self.kc = None
+        self.verbose = verbose
+        self._kernel_output = None
 
     def start_kernel(self):
         """
@@ -67,9 +70,14 @@ class SysMLKernelAPI:
         Raises:
             Exception: If kernel initialization fails
         """
-        print("Starting SysML kernel...")
+        if self.verbose:
+            print("Starting SysML kernel...")
         self.km = KernelManager(kernel_name='sysml')
-        self.km.start_kernel()
+        if self.verbose:
+            self.km.start_kernel()
+        else:
+            self._kernel_output = TemporaryFile(mode="w+b")  # noqa: SIM115
+            self.km.start_kernel(stdout=self._kernel_output, stderr=self._kernel_output)
         self.kc = self.km.client()
         self.kc.start_channels()
 
@@ -87,7 +95,8 @@ class SysMLKernelAPI:
         if not self.kc:
             raise RuntimeError("Kernel not started")
 
-        print(f"Executing SysML code:\n{code}")
+        if self.verbose:
+            print(f"Executing SysML code:\n{code}")
 
         # Execute the code
         msg_id = self.kc.execute(code)
@@ -161,12 +170,14 @@ class SysMLKernelAPI:
 
         # First execute the SysML code if provided
         if sysml_code:
-            print("Executing SysML model...")
+            if self.verbose:
+                print("Executing SysML model...")
             model_outputs = self.execute_code(sysml_code)
             outputs.extend(model_outputs)
 
         # Then execute %viz magic command
-        print("Generating visualization with %viz...")
+        if self.verbose:
+            print("Generating visualization with %viz...")
 
         # Extract package name from previous outputs if needed
         package_name = None
@@ -179,7 +190,8 @@ class SysMLKernelAPI:
                     match = re.match(r'Package (\w+)', text)
                     if match:
                         package_name = match.group(1)
-                        print(f"Detected package name: {package_name}")
+                        if self.verbose:
+                            print(f"Detected package name: {package_name}")
                         break
 
         if not package_name:
@@ -200,7 +212,8 @@ class SysMLKernelAPI:
         target = element if element else package_name
         viz_cmd += f" {target}"
 
-        print(f"Executing: {viz_cmd}")
+        if self.verbose:
+            print(f"Executing: {viz_cmd}")
         viz_outputs = self.execute_code(viz_cmd)
         outputs.extend(viz_outputs)
 
@@ -219,7 +232,8 @@ class SysMLKernelAPI:
         if view_type != "Tree":
             print(f"Primary view '{view_type}' failed, trying Tree view as fallback...")
             fallback_cmd = f"%viz --view Tree {target}"
-            print(f"Executing fallback: {fallback_cmd}")
+            if self.verbose:
+                print(f"Executing fallback: {fallback_cmd}")
             fallback_outputs = self.execute_code(fallback_cmd)
             outputs.extend(fallback_outputs)
 
@@ -277,8 +291,9 @@ class SysMLKernelAPI:
         from pathlib import Path
 
         # Generate visualization
-        self.start_kernel()
         try:
+            if not self.start_kernel():
+                raise RuntimeError("SysML kernel failed to start")
             outputs = self.visualize(sysml_content, view=view, style=style, element=element)
 
             # Extract SVG from outputs
@@ -294,24 +309,40 @@ class SysMLKernelAPI:
                         break
 
             if not svg_content:
+                for output in outputs:
+                    if output['type'] == 'error':
+                        print(f"❌ {output['ename']}: {output['evalue']}", file=sys.stderr)
+                    elif output['type'] == 'stream' and output['name'] == 'stderr':
+                        print(output['text'], file=sys.stderr, end="")
                 raise RuntimeError("No SVG content generated from kernel")
 
             # Save to output file
             output_path = output_file or "kernel_output.svg"
-            Path(output_path).write_text(svg_content)
+            Path(output_path).write_text(svg_content, encoding="utf-8")
 
             return output_path
 
+        except Exception:
+            if self._kernel_output:
+                self._kernel_output.flush()
+                self._kernel_output.seek(0)
+                sys.stderr.write(self._kernel_output.read().decode("utf-8", errors="replace"))
+            raise
         finally:
             self.stop_kernel()
 
     def stop_kernel(self):
         """Stop the kernel"""
-        if self.kc:
-            self.kc.stop_channels()
-        if self.km:
-            self.km.shutdown_kernel()
-        print("✅ Kernel stopped")
+        try:
+            if self.kc:
+                self.kc.stop_channels()
+            if self.km and self.km.has_kernel:
+                self.km.shutdown_kernel()
+                print("✅ Kernel stopped")
+        finally:
+            if self._kernel_output:
+                self._kernel_output.close()
+                self._kernel_output = None
 
 def main():
     import argparse
@@ -423,7 +454,7 @@ Available Styles:
                     print(f"SVG length: {len(svg_content)} characters")
 
                     # Save SVG to file
-                    with open(output_file, 'w') as f:
+                    with open(output_file, 'w', encoding='utf-8') as f:
                         f.write(svg_content)
                     print(f"💾 Saved visualization to: {output_file}")
 
@@ -444,7 +475,7 @@ Available Styles:
                     print(f"SVG length: {len(svg_content)} characters")
 
                     # Save SVG to file
-                    with open(output_file, 'w') as f:
+                    with open(output_file, 'w', encoding='utf-8') as f:
                         f.write(svg_content)
                     print(f"💾 Saved visualization to: {output_file}")
 
@@ -456,7 +487,7 @@ Available Styles:
                     if '<svg' in plain_text.lower():
                         print("📊 SVG content found in text/plain!")
                         svg_content = plain_text
-                        with open(output_file, 'w') as f:
+                        with open(output_file, 'w', encoding='utf-8') as f:
                             f.write(svg_content)
                         print(f"💾 Saved SVG from text to: {output_file}")
 

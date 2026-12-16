@@ -112,10 +112,18 @@ sysml-visualize --diagnose
 ```
 
 **Supported installation paths:**
+
+Linux:
+
 - `/miniforge3`, `/miniconda3`, `/anaconda3`
 - `~/miniconda`, `~/anaconda`, `~/miniforge`
 - `/opt/conda`, `/usr/local/conda`
 - User-level: `~/.local/share/jupyter`
+
+Windows:
+
+- the Conda installation when `conda` is found in its `Scripts`,
+  `condabin`, or `Library\bin` directory on `PATH`
 
 ## 🚀 Usage
 
@@ -140,7 +148,7 @@ sysml-visualize output.svg --verbose --element "YourElement"
 from sysml_v2_visualizer import SysMLKernelAPI
 
 # Basic usage
-visualizer = SysMLKernelAPI()
+visualizer = SysMLKernelAPI()  # Pass verbose=True to show detailed kernel output
 result = visualizer.visualize_file("output.svg")
 
 # With options
@@ -164,7 +172,7 @@ finally:
 - `--view <VIEW>`: Tree (default), Interconnection, Action, State, Sequence, Case, MIXED
 - `--style <STYLE>`: stdcolor, sysmlbw, monochrome, or custom styles
 - `--element <PATH>`: Target specific elements (`"Package"` or `"Package::Element"`)
-- `--verbose`: Enable detailed output
+- `--verbose`, `-v`: Show detailed model, visualization, and kernel output. On failure, captured kernel output is shown even without this flag.
 - `--check-deps`: Verify installation
 - `--diagnose`: Run comprehensive diagnostics
 
